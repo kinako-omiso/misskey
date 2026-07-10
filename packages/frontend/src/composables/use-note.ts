@@ -4,14 +4,17 @@
  */
 
 import { ref, computed } from 'vue';
-import type { Ref } from 'vue';
 import * as mfm from 'mfm-js';
 import * as Misskey from 'misskey-js';
 import { isLink } from '@@/js/is-link.js';
 import { shouldCollapsed } from '@@/js/collapsed.js';
 import { host } from '@@/js/config.js';
-import { pleaseLogin } from '@/utility/please-login.js';
+import type { Ref } from 'vue';
 import type { OpenOnRemoteOptions } from '@/utility/please-login.js';
+import type { DI as DIType } from '@/di.js';
+import type { ExtractInjectedType } from '@/types/misc.js';
+import type { MenuItem } from '@/types/menu.js';
+import { pleaseLogin } from '@/utility/please-login.js';
 import { checkWordMute } from '@/utility/check-word-mute.js';
 import { misskeyApi, misskeyApiGet } from '@/utility/misskey-api.js';
 import * as sound from '@/utility/sound.js';
@@ -34,9 +37,6 @@ import MkUsersTooltip from '@/components/MkUsersTooltip.vue';
 import MkReactionsViewerDetails from '@/components/MkReactionsViewer.details.vue';
 import MkRippleEffect from '@/components/MkRippleEffect.vue';
 import { notePage } from '@/filters/note.js';
-import type { DI as DIType } from '@/di.js';
-import type { ExtractInjectedType } from '@/types/misc.js';
-import type { MenuItem } from '@/types/menu.js';
 
 export interface UseNoteProps {
 	note: Misskey.entities.Note;
@@ -239,6 +239,42 @@ export function useNote(
 		}).then(() => {
 			focus();
 		});
+	}
+
+	async function toggleCustomReaction(reaction: string) {
+		if (props.mock) return;
+		const isLoggedIn = await pleaseLogin({ openOnRemote: pleaseLoginContext.value });
+		if (!isLoggedIn) return;
+
+		subscribeManuallyToNoteCapture();
+
+		// 現在のリアクション状態を取得（※ファイルによって rawNote か appearNote か合わせてね）
+		const currentReaction = appearNote.myReaction;
+
+		if (currentReaction === reaction) {
+			// 【追加部分】先に画面上の状態を「削除」に書き換える
+			appearNote.myReaction = null;
+
+			misskeyApi('notes/reactions/delete', {
+				noteId: appearNote.id,
+			}).catch((err: unknown) => {
+				console.error('リアクション削除エラー:', err);
+				// 通信エラーが起きたら元に戻す
+				appearNote.myReaction = reaction;
+			});
+		} else {
+			// 【追加部分】先に画面上の状態を「追加」に書き換える
+			appearNote.myReaction = reaction;
+
+			misskeyApi('notes/reactions/create', {
+				noteId: appearNote.id,
+				reaction: reaction,
+			}).catch((err: unknown) => {
+				console.error('リアクション送信エラー:', err);
+				// 通信エラーが起きたら元に戻す
+				appearNote.myReaction = currentReaction;
+			});
+		}
 	}
 
 	async function react(customCallback?: (reaction: string) => void) {
@@ -457,5 +493,6 @@ export function useNote(
 		showRenoteMenu,
 		focus,
 		blur,
+		toggleCustomReaction,
 	};
 }
