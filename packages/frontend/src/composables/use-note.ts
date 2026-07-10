@@ -241,42 +241,6 @@ export function useNote(
 		});
 	}
 
-	async function toggleCustomReaction(reaction: string) {
-		if (props.mock) return;
-		const isLoggedIn = await pleaseLogin({ openOnRemote: pleaseLoginContext.value });
-		if (!isLoggedIn) return;
-
-		subscribeManuallyToNoteCapture();
-
-		// 現在のリアクション状態を取得（※ファイルによって rawNote か appearNote か合わせてね）
-		const currentReaction = appearNote.myReaction;
-
-		if (currentReaction === reaction) {
-			// 【追加部分】先に画面上の状態を「削除」に書き換える
-			appearNote.myReaction = null;
-
-			misskeyApi('notes/reactions/delete', {
-				noteId: appearNote.id,
-			}).catch((err: unknown) => {
-				console.error('リアクション削除エラー:', err);
-				// 通信エラーが起きたら元に戻す
-				appearNote.myReaction = reaction;
-			});
-		} else {
-			// 【追加部分】先に画面上の状態を「追加」に書き換える
-			appearNote.myReaction = reaction;
-
-			misskeyApi('notes/reactions/create', {
-				noteId: appearNote.id,
-				reaction: reaction,
-			}).catch((err: unknown) => {
-				console.error('リアクション送信エラー:', err);
-				// 通信エラーが起きたら元に戻す
-				appearNote.myReaction = currentReaction;
-			});
-		}
-	}
-
 	async function react(customCallback?: (reaction: string) => void) {
 		const isLoggedIn = await pleaseLogin({ openOnRemote: pleaseLoginContext.value });
 		if (!isLoggedIn) return;
@@ -343,6 +307,34 @@ export function useNote(
 				reaction: reaction,
 			});
 		});
+	}
+
+	// ▼ HTMLから送られてくる currentReaction（最新の状態）を受け取る
+	async function toggleCustomReaction(reaction: string, currentReaction: string | null | undefined) {
+		if (props.mock) return;
+		const isLoggedIn = await pleaseLogin({ openOnRemote: pleaseLoginContext.value });
+		if (!isLoggedIn) return;
+
+		subscribeManuallyToNoteCapture();
+
+		// HTML側から送られてきた「絶対に正しい最新の状態」で判定！
+		const isAlreadyReacted = currentReaction != null && (
+			currentReaction === reaction ||
+			currentReaction.toLowerCase().includes('dopa')
+		);
+
+		if (isAlreadyReacted) {
+			// --- 削除処理 ---
+			misskeyApi('notes/reactions/delete', {
+				noteId: appearNote.id,
+			}).catch(err => console.error('リアクション削除エラー:', err));
+		} else {
+			// --- 追加処理 ---
+			misskeyApi('notes/reactions/create', {
+				noteId: appearNote.id,
+				reaction: reaction,
+			}).catch(err => console.error('リアクション送信エラー:', err));
+		}
 	}
 
 	function undoReact(): void {
