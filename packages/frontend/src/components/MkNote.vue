@@ -144,6 +144,24 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<button v-else :class="$style.footerButton" class="_button" disabled>
 					<i class="ti ti-ban"></i>
 				</button>
+				<button
+					:class="$style.footerButton"
+					class="_button"
+					:aria-label="`${i18n.ts.reaction}: :dopa:`"
+					:aria-pressed="$appearNote.myReaction != null && $appearNote.myReaction.toLowerCase().includes('dopa')"
+					@click.prevent="toggleCustomReaction(':dopa:', $appearNote.myReaction)"
+				>
+					<MkCustomEmoji
+						v-if="$appearNote.myReaction != null && $appearNote.myReaction.toLowerCase().includes('dopa')"
+						name="dopa"
+						style="height: 1.2em; vertical-align: middle;"
+					/>
+
+					<template v-else>
+						<img v-if="store.s.darkMode" :src="dopaDark" alt="" style="height: 1.2em; vertical-align: middle; object-fit: contain;"/>
+						<img v-else :src="dopaLight" alt="" style="height: 1.2em; vertical-align: middle; object-fit: contain;"/>
+					</template>
+				</button>
 				<button ref="reactButton" :class="$style.footerButton" class="_button" @click="handleToggleReact()">
 					<i v-if="appearNote.reactionAcceptance === 'likeOnly' && $appearNote.myReaction != null" class="ti ti-heart-filled" style="color: var(--MI_THEME-love);"></i>
 					<i v-else-if="$appearNote.myReaction != null" class="ti ti-minus" style="color: var(--MI_THEME-accent);"></i>
@@ -199,6 +217,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 import { inject, ref, useTemplateRef, provide, computed } from 'vue';
 import type { Ref } from 'vue';
 import * as Misskey from 'misskey-js';
+import dopaDark from '../../assets/dopa_dark.png';
+import dopaLight from '../../assets/dopa_light.png';
 import { useNote } from '@/composables/use-note.js';
 import { prefer } from '@/preferences.js';
 import { i18n } from '@/i18n.js';
@@ -208,6 +228,7 @@ import { isEnabledUrlPreview } from '@/utility/url-preview.js';
 import { focusPrev, focusNext } from '@/utility/focus.js';
 import number from '@/filters/number.js';
 import { DI } from '@/di.js';
+import { store } from '@/store.js';
 import type { Keymap } from '@/utility/hotkey.js';
 
 // コンポーネント外部の依存関係
@@ -283,6 +304,7 @@ const {
 	clip,
 	showRenoteMenu,
 	blur,
+	toggleCustomReaction,
 } = useNote(props, {
 	rootEl,
 	menuButton,
