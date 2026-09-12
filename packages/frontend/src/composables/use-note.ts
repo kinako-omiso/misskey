@@ -314,6 +314,31 @@ export function useNote(
 		});
 	}
 
+	async function toggleCustomReaction(reaction: string, currentReaction: string | null | undefined) {
+		if (props.mock) return;
+		const isLoggedIn = await pleaseLogin({ openOnRemote: pleaseLoginContext });
+		if (!isLoggedIn) return;
+
+		subscribeManuallyToNoteCapture();
+
+		// 表示中のリアクション状態で追加・解除を切り替える。
+		const isAlreadyReacted = currentReaction != null && (
+			currentReaction === reaction ||
+			currentReaction.toLowerCase().includes('dopa')
+		);
+
+		if (isAlreadyReacted) {
+			misskeyApi('notes/reactions/delete', {
+				noteId: appearNote.id,
+			}).catch(err => console.error('リアクション削除エラー:', err));
+		} else {
+			misskeyApi('notes/reactions/create', {
+				noteId: appearNote.id,
+				reaction: reaction,
+			}).catch(err => console.error('リアクション送信エラー:', err));
+		}
+	}
+
 	function undoReact(): void {
 		const oldReaction = $appearNote.myReaction;
 		if (!oldReaction) return;
@@ -462,5 +487,6 @@ export function useNote(
 		showRenoteMenu,
 		focus,
 		blur,
+		toggleCustomReaction,
 	};
 }
